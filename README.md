@@ -75,5 +75,8 @@ anything beyond these sources or grow over 50 KB of script.
 
 ## License
 
-PolyForm Noncommercial License 1.0.0, see `LICENSE.md` and `COMMERCIAL.md`.
-Questions and commercial use: contact@ed3n.gallery.
+Copyright 2026 ed3n (https://github.com/ed3ntim)
+
+Everything in this repository is free software under the GNU General Public
+License, version 3, see `LICENSE`. ForceBuy itself is a separate program with
+its own license. Questions: contact@ed3n.gallery.
