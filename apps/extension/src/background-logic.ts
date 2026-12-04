@@ -39,7 +39,7 @@ export type StatusReply = {
   linkId: string | null;
   account: ExtState["account"] | null;
   version: string;
-  lastSent: { renew?: Omit<LastSent, "sha256">; session?: Omit<LastSent, "sha256">; buff?: Omit<LastSent, "sha256"> };
+  lastSent: { renew?: Omit<LastSent, "sha256">; session?: Omit<LastSent, "sha256">; buff?: Omit<LastSent, "sha256">; inventory?: Omit<LastSent, "sha256"> };
   updateNeeded: boolean;
   /** ForceBuy has Buff163 turned on for this coupling. */
   buffWanted: boolean;
@@ -97,6 +97,7 @@ export function createBackground(deps: BackgroundDeps) {
         renew: withoutHash(state.lastSent?.renew),
         session: withoutHash(state.lastSent?.session),
         buff: withoutHash(state.lastSent?.buff),
+        inventory: withoutHash(state.lastSent?.inventory),
       },
       updateNeeded: state.updateNeeded === true,
       buffWanted: state.buffWanted === true,

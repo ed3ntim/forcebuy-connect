@@ -3,7 +3,8 @@
 Browser extension for [ForceBuy](https://forcebuy.net). It keeps the Steam
 access you gave ForceBuy fresh, so you do not have to paste a cookie again
 after Steam signs you in anew. If you turn it on in ForceBuy, it does the same
-for your Buff163 sign-in.
+for your Buff163 sign-in. Public inventories in your ForceBuy account that have
+no Steam sign-in are read in your browser.
 
 Install it from the
 [Chrome Web Store](https://chromewebstore.google.com/detail/aopdpdengffimalmmfmolfceglbnecge)
@@ -31,14 +32,19 @@ Buff163 is read before that. The sibling cookie `csrf_token` is not read.
 
 The list lives in one file, `apps/extension/src/cookie-read.ts`, and a test
 (`apps/extension/src/rules.test.ts`) fails if any other file touches
-`chrome.cookies` or calls `fetch`.
+`chrome.cookies` or calls `fetch` outside the two files below.
+
+For inventories in your ForceBuy account without a Steam sign-in, it loads the
+CS2 inventory Steam shows everybody from `steamcommunity.com`, with a GET and
+without cookies (`apps/extension/src/inventory-read.ts`): when it connects, once
+a day and when you refresh.
 
 ## What it does with them
 
 - It sends them only to `https://forcebuy.net/api/ext/*`, from one file,
-  `apps/extension/src/forcebuy-api.ts`. There is no other network call.
-- It never sets or removes a cookie and never talks to Steam, Buff163 or any
-  other service.
+  `apps/extension/src/forcebuy-api.ts`.
+- It never sets or removes a cookie. The public inventory is the only thing it
+  asks another service for.
 - It sends a value only after you connected the extension to your ForceBuy
   account on forcebuy.net, and only when the value changed.
 - It keeps no cookie value. Local storage holds the connection, the account
@@ -53,7 +59,7 @@ The list lives in one file, `apps/extension/src/cookie-read.ts`, and a test
 | `cookies` | read the three cookies above (the Buff163 one only after you opted in) |
 | `storage` | remember the connection |
 | `alarms` | retry a delivery that failed, and check once a day whether a cookie changed unnoticed |
-| host `login.steampowered.com`, `steamcommunity.com` | the sites the two cookies belong to |
+| host `login.steampowered.com`, `steamcommunity.com` | the sites the two cookies belong to; the public inventory comes from the second |
 | host `forcebuy.net` | deliver to ForceBuy and talk to the connect page |
 | optional host `buff.163.com` | requested at runtime only when you turn on Buff163, to read its one cookie |
 

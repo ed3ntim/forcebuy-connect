@@ -42,6 +42,10 @@ const LOCAL_TEXT: Record<string, string> = {
   network: "ForceBuy could not be reached, will retry",
   session_invalid: "the session in the browser has an unexpected form",
   session_expires_soon: "the session runs out too soon to be worth sending",
+  inventory_private: "the inventory is not public on Steam",
+  inventory_unreadable: "Steam's answer was no inventory",
+  steam_rate_limited: "Steam asks to wait, will retry",
+  steam_unreachable: "Steam could not be reached, will retry",
   ext_rate_limited: "too many deliveries this hour, will retry",
   invalid_request: "ForceBuy could not read the request",
 };

@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Source rules of the extension (CLAUDE.md): cookies are read in one file, the
- * network is touched in one file, nothing is written to a cookie.
+ * Source rules of the extension (CLAUDE.md): cookies are read in one file,
+ * ForceBuy is called from one file and Steam from one other, nothing is written
+ * to a cookie.
  */
 const dir = fileURLToPath(new URL(".", import.meta.url));
 
@@ -43,8 +44,15 @@ describe("extension source rules", () => {
     expect(filesMatching(/\bcookies\.(set|remove|getAll|getAllCookieStores)\b/)).toEqual([]);
   });
 
-  it("calls fetch only in forcebuy-api.ts", () => {
-    expect(filesMatching(/(^|[^\w.])fetch\(/)).toEqual(["forcebuy-api.ts"]);
+  it("calls fetch only in forcebuy-api.ts and inventory-read.ts", () => {
+    expect(filesMatching(/(^|[^\w.])fetch\(/)).toEqual(["forcebuy-api.ts", "inventory-read.ts"]);
+  });
+
+  it("reads the inventory with a GET and without cookies", () => {
+    const text = codeLines(files.find((file) => file.name === "inventory-read.ts")!).join(" ");
+    expect(text.match(/method: "[^"]+"/g)).toEqual(['method: "GET"']);
+    expect(text.match(/credentials: "[^"]+"/g)).toEqual(['credentials: "omit"']);
+    expect(text).not.toContain("://");
   });
 
   it("uses no other transport", () => {

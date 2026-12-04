@@ -18,6 +18,8 @@ function render(status: StatusReply): void {
   if (!status.connected) return;
   const account = status.account;
   $("account").textContent = account ? `Connected to ForceBuy account ${account.personaName} (${account.steamId64})` : "Connected to ForceBuy";
+  $("inventory").hidden = !status.lastSent.inventory;
+  $("inventory").textContent = describeDelivery("Public inventory", status.lastSent.inventory, "");
   $("renew").textContent = describeDelivery("Renewal token", status.lastSent.renew, RENEW_HINT);
   $("session").textContent = describeSession(status.lastSent);
   const buff = describeBuff(status);

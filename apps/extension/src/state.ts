@@ -10,7 +10,11 @@ export type ExtState = {
   token?: string;
   linkId?: string;
   account?: PairedAccount;
-  lastSent?: { renew?: LastSent; session?: LastSent; buff?: LastSent };
+  lastSent?: { renew?: LastSent; session?: LastSent; buff?: LastSent; inventory?: LastSent };
+  /** The Steam ids whose public inventory is read in this browser (from pair and hello). */
+  inventories?: string[];
+  /** Those of them the last run could not read; a retry reads only these. */
+  unread?: string[];
   /** Whether ForceBuy has Buff163 turned on for this coupling (from hello); the browser permission is asked separately. */
   buffWanted?: boolean;
   retries?: number;

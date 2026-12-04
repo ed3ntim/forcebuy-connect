@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_ATTEMPTS, createDelivery, type Deps } from "./delivery";
+import type { InventoryRead } from "./inventory-read";
 import type { ExtState } from "./state";
 
 const ID = "76561198000000001";
@@ -24,6 +25,7 @@ function setup(opts: {
   session?: string | null;
   buff?: string | null;
   permission?: boolean;
+  inventory?: InventoryRead;
   replies?: Reply[];
   state?: ExtState;
 }) {
@@ -36,6 +38,7 @@ function setup(opts: {
     readRenewToken: async () => read(cookies.renew),
     readSession: async () => read(cookies.session),
     readBuffSession: async () => read(cookies.buff),
+    readInventory: async () => opts.inventory ?? { pages: [{ success: 1 }] },
     hasBuffPermission: async () => opts.permission ?? true,
     post: (async (path: string, body: unknown, token?: string) => {
       posts.push({ path, body, token });
@@ -341,5 +344,42 @@ describe("the Buff163 cookie", () => {
     const t = setup({ buff: BUFF, state: { buffWanted: true } });
     await t.delivery.deliverAll("a");
     expect(JSON.stringify(t.getState())).not.toContain(BUFF);
+  });
+});
+
+describe("public inventories", () => {
+  const OTHER = "76561198000000002";
+  const state: ExtState = { token: "tok", linkId: "l1", inventories: [ID] };
+  const noLogin = { renew: null, session: null };
+  const sent = (t: ReturnType<typeof setup>) => t.posts.filter((entry) => entry.path === "/api/ext/inventory");
+
+  it("are read in this browser and sent as Steam answered", async () => {
+    const t = setup({ state, ...noLogin });
+    await t.delivery.deliverAll("daily");
+    expect(sent(t)).toEqual([{ path: "/api/ext/inventory", body: { steamId64: ID, pages: [{ success: 1 }] }, token: "tok" }]);
+    expect(t.getState().lastSent?.inventory).toEqual({ steamId: ID, sha256: "", at: NOW, code: "stored" });
+  });
+
+  it("are left to the server when the login for them just arrived", async () => {
+    const t = setup({ state });
+    await t.delivery.deliverAll("daily");
+    expect(sent(t)).toEqual([]);
+    const changed = setup({ state, ...noLogin });
+    await changed.delivery.deliverAll("changed");
+    expect(sent(changed)).toEqual([]);
+  });
+
+  it("wait an hour when Steam asks this browser to slow down; the retry reads only what is missing", async () => {
+    const t = setup({ state: { ...state, inventories: [ID, OTHER] }, ...noLogin, inventory: { error: "steam_rate_limited" } });
+    expect(await t.delivery.deliverAll("daily")).toEqual({ retry: true, retryAfterSec: 3600 });
+    expect(t.getState().unread).toEqual([ID, OTHER]);
+    const later = setup({ state: { ...state, inventories: [ID, OTHER], unread: [OTHER] }, ...noLogin });
+    await later.delivery.deliverAll("retry");
+    expect(sent(later).map((entry) => entry.body)).toEqual([{ steamId64: OTHER, pages: [{ success: 1 }] }]);
+  });
+
+  it("are given up on when they are private", async () => {
+    const t = setup({ state, ...noLogin, inventory: { error: "inventory_private" } });
+    expect(await t.delivery.deliverAll("daily")).toEqual({ retry: false });
   });
 });

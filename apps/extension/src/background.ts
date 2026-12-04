@@ -6,6 +6,7 @@ import { onWatchedCookie, readBuffSession, readRenewToken, readSession } from ".
 import { createDelivery } from "./delivery";
 import { post } from "./forcebuy-api";
 import { sha256Hex } from "./hash";
+import { readInventory } from "./inventory-read";
 import { clearState, readState, writeState } from "./state";
 
 const manifest = ext.runtime.getManifest();
@@ -13,6 +14,7 @@ const delivery = createDelivery({
   readRenewToken,
   readSession,
   readBuffSession,
+  readInventory,
   hasBuffPermission,
   post,
   readState,
