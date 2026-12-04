@@ -5,21 +5,22 @@
     <meta name="color-scheme" content="light dark" />
     <title>ForceBuy Connect</title>
     <style>
-      :root { color-scheme: light dark; --bg: #ffffff; --fg: #1b1f24; --muted: #5b6573; --line: #d5dae1; --accent: #2563eb; --warn: #b45309; }
+      :root { color-scheme: light dark; --bg: #ffffff; --fg: #1b1f24; --muted: #5b6573; --line: #d5dae1; --accent: #5d662b; --accent-ink: #ffffff; --warn: #f0d94a; }
       @media (prefers-color-scheme: dark) {
-        :root { --bg: #14171c; --fg: #e6e9ee; --muted: #9aa4b2; --line: #2c333d; --accent: #6ea0ff; --warn: #f0b35a; }
+        :root { --bg: #14171c; --fg: #e6e9ee; --muted: #9aa4b2; --line: #2c333d; --accent: #a9b45c; --accent-ink: #10151c; }
       }
       body { margin: 0; padding: 14px; width: 320px; background: var(--bg); color: var(--fg); font: 13px/1.45 system-ui, sans-serif; }
       h1 { margin: 0 0 10px; font-size: 15px; }
       p { margin: 0 0 10px; }
       a { color: var(--accent); }
       .muted { color: var(--muted); }
-      .warn { color: var(--warn); }
+      .warn { padding: 6px 8px; border-radius: 4px; background: var(--warn); color: #10151c; }
       .row { padding: 6px 0; border-top: 1px solid var(--line); }
       .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
       button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
-      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
       label { display: flex; gap: 6px; align-items: flex-start; color: var(--muted); }
+      input { accent-color: var(--accent); }
       [hidden] { display: none; }
     </style>
   </head>
