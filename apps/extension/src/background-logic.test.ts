@@ -69,6 +69,23 @@ describe("cookie changes", () => {
   });
 });
 
+describe("one delivery at a time (#142)", () => {
+  it("runs a second request after the first instead of beside it, and three as two", async () => {
+    const { background, deliverAll } = setup();
+    let finish!: () => void;
+    deliverAll.mockImplementationOnce(() => new Promise((resolve) => (finish = () => resolve({ retry: false }))));
+    void background.onAlarm("retry-delivery");
+    await vi.advanceTimersByTimeAsync(0);
+    void background.onAlarm("pending-change");
+    void background.onAlarm("pending-change");
+    expect(deliverAll).toHaveBeenCalledTimes(1);
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deliverAll).toHaveBeenCalledTimes(2);
+    expect(deliverAll).toHaveBeenLastCalledWith("changed");
+  });
+});
+
 describe("messages and alarms", () => {
   it("pair calls pair with the detected browser and answers asynchronously", async () => {
     const { background, pair } = setup();

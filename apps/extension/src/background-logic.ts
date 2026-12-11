@@ -55,10 +55,35 @@ export function createBackground(deps: BackgroundDeps) {
   const { delivery, alarms } = deps;
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  /*
+   * One delivery at a time. A cookie change, an alarm and "Send now" at once
+   * sent the same tokens two or three times in parallel; a call that arrives
+   * during a run now asks for one more pass after it instead. (#142)
+   */
+  let inFlight: Promise<void> | null = null;
+  let again: string | null = null;
+
   /** Delivers and asks for a retry alarm when the chain wants one. */
-  async function run(reason: string): Promise<void> {
-    const result = await delivery.deliverAll(reason);
-    if (result.retry) await alarms.create("retry-delivery", { delayInMinutes: retryDelayMinutes(result.retryAfterSec) });
+  function run(reason: string): Promise<void> {
+    if (inFlight) {
+      again = reason;
+      return inFlight;
+    }
+    inFlight = (async () => {
+      let next: string | null = reason;
+      try {
+        while (next) {
+          again = null;
+          const result = await delivery.deliverAll(next);
+          if (result.retry) await alarms.create("retry-delivery", { delayInMinutes: retryDelayMinutes(result.retryAfterSec) });
+          next = again;
+        }
+      } finally {
+        inFlight = null;
+        again = null;
+      }
+    })();
+    return inFlight;
   }
 
   async function ensureDailyAlarm(): Promise<void> {
