@@ -1,18 +1,17 @@
 import { checkRenewToken, jwtClaims, steamIdFromCookie } from "../../../packages/shared/src/steam-cookie";
 import type { CookieRead } from "./cookie-read";
 import type { ApiPath, PostResult } from "./forcebuy-api";
-import type { InventoryRead } from "./inventory-read";
 import type { ExtState, LastSent, PairedAccount } from "./state";
 
 type CookieKind = "renew" | "session" | "buff";
-export type Kind = CookieKind | "inventory";
+export type Kind = CookieKind;
 export type Browser = "chrome" | "edge" | "firefox" | "other";
 
 /** Attempts per delivery chain (first try included) before the extension waits for the next trigger. */
 export const MAX_ATTEMPTS = 6;
 /** A session with less left than this is not worth sending. */
 export const SESSION_MIN_LEFT_MS = 2 * 60 * 60 * 1000;
-const PROTO = 1;
+import { PROTO } from "./work";
 /** Server answers that mean the value is stored or needs no storing. */
 const DONE = new Set(["stored", "unchanged", "no_inventory", "not_needed"]);
 /** The Buff163 cookie is the bare value of one cookie: no leading `session=`, no `;`, no whitespace (`=` may be in it). The server checks the same. */
@@ -27,8 +26,6 @@ export type Deps = {
   readRenewToken: () => Promise<CookieRead>;
   readSession: () => Promise<CookieRead>;
   readBuffSession: () => Promise<CookieRead>;
-  /** The public inventory, read without any cookie. */
-  readInventory: (steamId64: string) => Promise<InventoryRead>;
   /** Whether the browser has allowed buff.163.com (an optional host). */
   hasBuffPermission: () => Promise<boolean>;
   post: <T>(path: ApiPath, body: unknown, token?: string) => Promise<PostResult<T>>;
@@ -50,8 +47,6 @@ export type Outcome = {
 
 type ErrorBody = { error?: string };
 type ResultBody = { result?: string };
-/** The public inventories to read in this browser, as pair and hello name them; a server from before names none. */
-type Readable = { inventories?: string[] };
 
 export function createDelivery(deps: Deps) {
   /** Notes the outcome of an attempt; the hash moves only with `sha256`. */
@@ -111,23 +106,6 @@ export function createDelivery(deps: Deps) {
     return settle(kind, response, steamId, sha256);
   }
 
-  /** Reads one public inventory in this browser and hands Steam's answer to ForceBuy. */
-  async function deliverInventory(steamId: string, token: string): Promise<Outcome> {
-    const read = await deps.readInventory(steamId);
-    if ("error" in read) {
-      await note("inventory", { code: read.error, steamId });
-      return { status: read.error === "inventory_private" ? "rejected" : "retry", code: read.error };
-    }
-    let response: PostResult<unknown>;
-    try {
-      response = await deps.post("/api/ext/inventory", { steamId64: steamId, pages: read.pages }, token);
-    } catch {
-      await note("inventory", { code: "network", steamId });
-      return { status: "retry", code: "network" };
-    }
-    return settle("inventory", response, steamId);
-  }
-
   /** Notes what the server answered and says what follows from it. */
   async function settle(kind: Kind, response: PostResult<unknown>, steamId: string, sha256?: string): Promise<Outcome> {
     const { status, data } = response;
@@ -163,15 +141,12 @@ export function createDelivery(deps: Deps) {
   /**
    * Renewal token first; the session only when that cannot be delivered. Then,
    * on its own and whatever Steam said, the Buff163 cookie when ForceBuy has it
-   * turned on and the browser allowed buff.163.com. Last the public inventories,
-   * read in this browser. `retry` asks for a new attempt later.
+   * turned on and the browser allowed buff.163.com. `retry` asks for a new attempt later.
    */
   async function deliverAll(reason: string): Promise<{ retry: boolean; retryAfterSec?: number; disconnected?: boolean }> {
     let outcome = await deliver("renew", reason);
     if (renewFailed(outcome)) outcome = await deliver("session", reason);
     if (outcome.status === "disconnected") return { retry: false, disconnected: true };
-    // With a login that just arrived the server reads this inventory itself, and sees more of it.
-    const covered = outcome.status === "done" && outcome.code !== "no_inventory" ? outcome.steamId : undefined;
     let retryWanted = outcome.status === "retry";
     let waitSec = outcome.status === "retry" ? (outcome.retryAfterSec ?? 0) : 0;
     if ((await deps.readState()).buffWanted && (await deps.hasBuffPermission())) {
@@ -182,31 +157,7 @@ export function createDelivery(deps: Deps) {
         waitSec = Math.max(waitSec, buff.retryAfterSec ?? 0);
       }
     }
-    const inventories = await deliverInventories(reason, covered);
-    if (inventories.disconnected) return { retry: false, disconnected: true };
-    return retryLater(retryWanted || inventories.retry, Math.max(waitSec, inventories.waitSec));
-  }
-
-  /** A retry reads only what is still missing; a changed cookie says nothing about an inventory. */
-  async function deliverInventories(reason: string, covered?: string): Promise<{ retry: boolean; waitSec: number; disconnected?: boolean }> {
-    const state = await deps.readState();
-    if (reason === "changed") return { retry: false, waitSec: 0 };
-    const unread: string[] = [];
-    let waitSec = 0;
-    for (const steamId of (reason === "retry" ? state.unread : state.inventories) ?? []) {
-      if (steamId === covered) continue;
-      // Steam asked this browser to slow down: the rest waits an hour with it.
-      if (waitSec) {
-        unread.push(steamId);
-        continue;
-      }
-      const outcome = await deliverInventory(steamId, state.token ?? "");
-      if (outcome.status === "disconnected") return { retry: false, waitSec: 0, disconnected: true };
-      if (outcome.status === "retry") unread.push(steamId);
-      if (outcome.code === "steam_rate_limited") waitSec = 60 * 60;
-    }
-    await deps.writeState({ unread });
-    return { retry: unread.length > 0, waitSec };
+    return retryLater(retryWanted, waitSec);
   }
 
   /** Counts the attempts of a chain and ends it after `MAX_ATTEMPTS`. */
@@ -237,7 +188,7 @@ export function createDelivery(deps: Deps) {
       await deps.writeState({ updateNeeded: true });
       return { ok: false, error: "ext_update_required" };
     }
-    const data = response.data as ({ linkId?: string; token?: string; account?: PairedAccount } & Readable) | null;
+    const data = response.data as { linkId?: string; token?: string; account?: PairedAccount } | null;
     if (response.status !== 200 || !data?.token || !data.linkId || !data.account) {
       return { ok: false, error: (response.data as ErrorBody | null)?.error ?? `http_${response.status}` };
     }
@@ -252,7 +203,7 @@ export function createDelivery(deps: Deps) {
       }
     }
     await deps.clearState();
-    await deps.writeState({ token: data.token, linkId: data.linkId, account: data.account, lastSent: {}, retries: 0, inventories: data.inventories ?? [] });
+    await deps.writeState({ token: data.token, linkId: data.linkId, account: data.account, lastSent: {}, retries: 0 });
     const result = await deliverAll("paired");
     return {
       ok: true,
@@ -271,7 +222,7 @@ export function createDelivery(deps: Deps) {
       else if (status === 426) await deps.writeState({ updateNeeded: true });
       else if (status === 200) {
         const buffWanted = (data as { buff?: boolean } | null)?.buff === true;
-        await deps.writeState({ updateNeeded: false, buffWanted, inventories: (data as Readable | null)?.inventories ?? [] });
+        await deps.writeState({ updateNeeded: false, buffWanted });
         // Off in ForceBuy: what was delivered may be gone from there, so the next turn-on must deliver again.
         if (!buffWanted && state.lastSent?.buff) {
           const { buff: _gone, ...rest } = state.lastSent;

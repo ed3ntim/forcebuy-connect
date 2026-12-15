@@ -9,7 +9,7 @@ const TRANSIENT = "Steam could not be reached for the renewal, will try later";
 export const DELIVERY_TEXT: Record<DeliveryCode, string> = {
   stored: "stored in ForceBuy",
   unchanged: "already up to date",
-  not_needed: "not needed, renewal is working",
+  not_needed: "ForceBuy does not need it, it stays in this browser",
   no_inventory: "no inventory for that Steam account",
   busy: "ForceBuy is busy, will retry",
   consent_outdated: "connect again to confirm the new notice",
@@ -42,10 +42,6 @@ const LOCAL_TEXT: Record<string, string> = {
   network: "ForceBuy could not be reached, will retry",
   session_invalid: "the session in the browser has an unexpected form",
   session_expires_soon: "the session runs out too soon to be worth sending",
-  inventory_private: "the inventory is not public on Steam",
-  inventory_unreadable: "Steam's answer was no inventory",
-  steam_rate_limited: "Steam asks to wait, will retry",
-  steam_unreachable: "Steam could not be reached, will retry",
   ext_rate_limited: "too many deliveries this hour, will retry",
   invalid_request: "ForceBuy could not read the request",
 };
@@ -99,4 +95,22 @@ export function noticeFor(status: StatusReply): string | null {
   const codes = [status.lastSent.renew?.code, status.lastSent.session?.code, status.lastSent.buff?.code];
   if (codes.includes("consent_outdated")) return "Open ForceBuy to confirm the new notice";
   return null;
+}
+
+const WORK_TEXT: Record<Exclude<NonNullable<StatusReply["lastWork"]>["result"], "not_offered" | "not_connected">, string> = {
+  done: "ok",
+  failed: "ForceBuy could not be reached, next round in 5 min",
+  update_required: "update the extension",
+};
+
+/**
+ * The line about the Steam reads this browser runs for ForceBuy, or null
+ * while there is none to show: no round yet, or a ForceBuy that does not hand
+ * out work (before protocol 2).
+ */
+export function describeWork(work: StatusReply["lastWork"]): string | null {
+  if (!work || work.result === "not_offered" || work.result === "not_connected") return null;
+  const who = work.steamId ? `signed in to Steam as ${work.steamId}` : "not signed in to Steam in this browser";
+  const reads = work.tasks === 1 ? "1 read" : `${work.tasks} reads`;
+  return `Steam reads: ${WORK_TEXT[work.result]}, ${reads}, ${who} (${new Date(work.at).toLocaleString()})`;
 }

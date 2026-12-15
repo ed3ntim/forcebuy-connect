@@ -15,7 +15,9 @@ function setup(state: ExtState = { token: "tok", linkId: "l1" }, permission = fa
   const hello = vi.fn().mockResolvedValue(undefined);
   const delivery = { deliverAll, pair, hello, disconnect: vi.fn().mockResolvedValue({ ok: true, serverReached: true }) } as unknown as Delivery;
   const alarms = { create: vi.fn(), get: vi.fn().mockResolvedValue(undefined) };
+  const workRound = vi.fn().mockResolvedValue("done");
   const background = createBackground({
+    workRound,
     delivery,
     readState: async () => state,
     hasBuffPermission: async () => permission,
@@ -23,7 +25,7 @@ function setup(state: ExtState = { token: "tok", linkId: "l1" }, permission = fa
     version: "0.25.0",
     userAgent: "Chrome",
   });
-  return { background, pair, deliverAll, hello, alarms };
+  return { background, pair, deliverAll, hello, alarms, workRound };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -131,6 +133,20 @@ describe("messages and alarms", () => {
     expect(deliverAll).toHaveBeenCalledWith("daily");
     await background.ensureDailyAlarm();
     expect(alarms.create).toHaveBeenCalledWith("daily-hello", { periodInMinutes: 1440 });
+    expect(alarms.create).toHaveBeenCalledWith("work", { delayInMinutes: 1, periodInMinutes: 5 });
+  });
+
+  it("runs one work round at a time", async () => {
+    const { background, workRound } = setup();
+    let finish!: (value: string) => void;
+    workRound.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const first = background.onAlarm("work");
+    const second = background.onAlarm("work");
+    finish("done");
+    await Promise.all([first, second]);
+    expect(workRound).toHaveBeenCalledOnce();
+    await background.onAlarm("work");
+    expect(workRound).toHaveBeenCalledTimes(2);
   });
 
   it("sets the retry alarm when delivery asks for it", async () => {

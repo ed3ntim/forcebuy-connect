@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ForceBuy Connect",
-  "description": "Passes the Steam sign-in, and if you turn it on the Buff163 sign-in, of this browser to your ForceBuy account.",
+  "description": "Lets ForceBuy read your Steam inventory and market history, and optionally Buff163, through this browser and your own sign-in.",
   "permissions": ["cookies", "storage", "alarms"],
   "host_permissions": [
     "https://login.steampowered.com/*",

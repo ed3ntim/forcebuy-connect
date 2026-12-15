@@ -44,15 +44,18 @@ describe("extension source rules", () => {
     expect(filesMatching(/\bcookies\.(set|remove|getAll|getAllCookieStores)\b/)).toEqual([]);
   });
 
-  it("calls fetch only in forcebuy-api.ts and inventory-read.ts", () => {
-    expect(filesMatching(/(^|[^\w.])fetch\(/)).toEqual(["forcebuy-api.ts", "inventory-read.ts"]);
+  it("calls fetch only in forcebuy-api.ts and steam-fetch.ts", () => {
+    expect(filesMatching(/(^|[^\w.])fetch\(/)).toEqual(["forcebuy-api.ts", "steam-fetch.ts"]);
   });
 
-  it("reads the inventory with a GET and without cookies", () => {
-    const text = codeLines(files.find((file) => file.name === "inventory-read.ts")!).join(" ");
-    expect(text.match(/method: "[^"]+"/g)).toEqual(['method: "GET"']);
-    expect(text.match(/credentials: "[^"]+"/g)).toEqual(['credentials: "omit"']);
-    expect(text).not.toContain("://");
+  it("calls Steam and Buff163 with the browser's cookies only by GET and only on their hosts", () => {
+    const file = files.find((entry) => entry.name === "steam-fetch.ts")!;
+    const text = codeLines(file).join(" ");
+    expect(new Set(text.match(/method: "[^"]+"/g))).toEqual(new Set(['method: "GET"']));
+    // Full URLs and bare host constants alike.
+    const named = file.lines.join("\n").match(/https:\/\/[a-z0-9.-]+|"[a-z0-9-]+(?:\.[a-z0-9-]+)+"/g) ?? [];
+    const hosts = new Set(named.map((entry) => entry.replace(/^https:\/\/|"/g, "")));
+    expect(hosts).toEqual(new Set(["steamcommunity.com", "login.steampowered.com", "buff.163.com"]));
   });
 
   it("uses no other transport", () => {

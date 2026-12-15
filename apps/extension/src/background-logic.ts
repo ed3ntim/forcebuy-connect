@@ -1,9 +1,12 @@
 import type { WatchedKind } from "./cookie-read";
 import type { Browser, Delivery } from "./delivery";
 import type { ExtState, LastSent } from "./state";
+import type { RoundResult } from "./work";
 
 export const DEBOUNCE_MS = 5000;
 const RETRY_MINUTES = 5;
+/** The work alarm: the shortest interval a user may choose (E8). */
+export const WORK_MINUTES = 5;
 /** The longest wait a `Retry-After` may ask for: a day-long wait would only leave the coupling idle. */
 const RETRY_MAX_MINUTES = 60;
 
@@ -23,6 +26,8 @@ export type BackgroundDeps = {
   readState: () => Promise<ExtState>;
   hasBuffPermission: () => Promise<boolean>;
   alarms: AlarmsApi;
+  /** One round of tasks for the server (work.ts). */
+  workRound: () => Promise<RoundResult>;
   version: string;
   userAgent: string;
 };
@@ -39,12 +44,13 @@ export type StatusReply = {
   linkId: string | null;
   account: ExtState["account"] | null;
   version: string;
-  lastSent: { renew?: Omit<LastSent, "sha256">; session?: Omit<LastSent, "sha256">; buff?: Omit<LastSent, "sha256">; inventory?: Omit<LastSent, "sha256"> };
+  lastSent: { renew?: Omit<LastSent, "sha256">; session?: Omit<LastSent, "sha256">; buff?: Omit<LastSent, "sha256"> };
   updateNeeded: boolean;
   /** ForceBuy has Buff163 turned on for this coupling. */
   buffWanted: boolean;
   /** The browser has allowed buff.163.com. */
   buffPermission: boolean;
+  lastWork: ExtState["lastWork"] | null;
 };
 
 function withoutHash(entry: LastSent | undefined): Omit<LastSent, "sha256"> | undefined {
@@ -86,8 +92,22 @@ export function createBackground(deps: BackgroundDeps) {
     return inFlight;
   }
 
+  /*
+   * Rounds of work, one at a time: the alarm is fixed at 5 min and the server
+   * answers "nothing due" until the user's chosen interval has passed
+   * (plan section 4), so a change of that setting needs no new alarm here.
+   */
+  let working: Promise<RoundResult> | null = null;
+  function work(): Promise<RoundResult> {
+    working ??= deps.workRound().finally(() => {
+      working = null;
+    });
+    return working;
+  }
+
   async function ensureDailyAlarm(): Promise<void> {
     if (!(await alarms.get("daily-hello"))) await alarms.create("daily-hello", { periodInMinutes: 1440 });
+    if (!(await alarms.get("work"))) await alarms.create("work", { delayInMinutes: 1, periodInMinutes: WORK_MINUTES });
   }
 
   /** A watched cookie got a new value: wait 5 s per kind, then deliver. The alarm covers a worker that ends first. */
@@ -109,6 +129,7 @@ export function createBackground(deps: BackgroundDeps) {
       await run("daily");
     } else if (name === "retry-delivery") await run("retry");
     else if (name === "pending-change") await run("changed");
+    else if (name === "work") await work();
   }
 
   async function status(): Promise<StatusReply> {
@@ -122,11 +143,11 @@ export function createBackground(deps: BackgroundDeps) {
         renew: withoutHash(state.lastSent?.renew),
         session: withoutHash(state.lastSent?.session),
         buff: withoutHash(state.lastSent?.buff),
-        inventory: withoutHash(state.lastSent?.inventory),
       },
       updateNeeded: state.updateNeeded === true,
       buffWanted: state.buffWanted === true,
       buffPermission: await deps.hasBuffPermission(),
+      lastWork: state.lastWork ?? null,
     };
   }
 
@@ -161,5 +182,5 @@ export function createBackground(deps: BackgroundDeps) {
     return true;
   }
 
-  return { onCookie, onAlarm, onMessage, handle, status, ensureDailyAlarm };
+  return { onCookie, onAlarm, onMessage, handle, status, ensureDailyAlarm, work };
 }

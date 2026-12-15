@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StatusReply } from "./background-logic";
 import { DELIVERY_CODES, TRANSIENT_DELIVERY_CODES } from "../../../packages/shared/src/extension-delivery";
-import { deliveryCodeText, describeBuff, describeSession, noticeFor } from "./popup-view";
+import { deliveryCodeText, describeBuff, describeSession, describeWork, noticeFor } from "./popup-view";
 
 const at = Date.parse("2026-10-23T10:00:13Z");
 
@@ -54,6 +54,7 @@ describe("describeBuff", () => {
     updateNeeded: false,
     buffWanted: true,
     buffPermission: true,
+    lastWork: null,
     ...over,
   });
 
@@ -88,5 +89,16 @@ describe("describeBuff", () => {
     expect(noticeFor(status({ lastSent: { buff: { steamId: "", at, code: "consent_outdated" } } }))).toBe(
       "Open ForceBuy to confirm the new notice",
     );
+  });
+});
+
+describe("describeWork", () => {
+  it("names the reads and who is signed in, and hides itself while ForceBuy hands out no work", () => {
+    expect(describeWork({ at, result: "done", steamId: "76561198000000001", tasks: 3 })).toMatch(
+      /^Steam reads: ok, 3 reads, signed in to Steam as 76561198000000001 \(/,
+    );
+    expect(describeWork({ at, result: "done", steamId: null, tasks: 1 })).toContain("1 read, not signed in to Steam in this browser");
+    expect(describeWork({ at, result: "not_offered", steamId: null, tasks: 0 })).toBeNull();
+    expect(describeWork(null)).toBeNull();
   });
 });

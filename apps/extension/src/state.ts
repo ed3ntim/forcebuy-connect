@@ -1,4 +1,5 @@
 import { ext } from "./browser";
+import type { LastWork } from "./work";
 
 /** What was last delivered for one cookie. The hash, never the value. */
 export type LastSent = { steamId: string; sha256: string; at: number; code: string };
@@ -10,15 +11,13 @@ export type ExtState = {
   token?: string;
   linkId?: string;
   account?: PairedAccount;
-  lastSent?: { renew?: LastSent; session?: LastSent; buff?: LastSent; inventory?: LastSent };
-  /** The Steam ids whose public inventory is read in this browser (from pair and hello). */
-  inventories?: string[];
-  /** Those of them the last run could not read; a retry reads only these. */
-  unread?: string[];
+  lastSent?: { renew?: LastSent; session?: LastSent; buff?: LastSent };
   /** Whether ForceBuy has Buff163 turned on for this coupling (from hello); the browser permission is asked separately. */
   buffWanted?: boolean;
   retries?: number;
   updateNeeded?: boolean;
+  /** The last round of Steam reads run for ForceBuy (work.ts). */
+  lastWork?: LastWork;
 };
 
 export async function readState(): Promise<ExtState> {

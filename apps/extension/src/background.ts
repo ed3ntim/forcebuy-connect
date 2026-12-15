@@ -6,15 +6,15 @@ import { onWatchedCookie, readBuffSession, readRenewToken, readSession } from ".
 import { createDelivery } from "./delivery";
 import { post } from "./forcebuy-api";
 import { sha256Hex } from "./hash";
-import { readInventory } from "./inventory-read";
 import { clearState, readState, writeState } from "./state";
+import { renewLogin, runTask } from "./steam-fetch";
+import { workRound } from "./work";
 
 const manifest = ext.runtime.getManifest();
 const delivery = createDelivery({
   readRenewToken,
   readSession,
   readBuffSession,
-  readInventory,
   hasBuffPermission,
   post,
   readState,
@@ -27,6 +27,7 @@ const background = createBackground({
   delivery,
   readState,
   hasBuffPermission,
+  workRound: () => workRound({ post, readState, writeState, readSession, runTask, renewLogin, hasBuffPermission, now: () => Date.now() }),
   alarms: {
     create: (name, info) => ext.alarms.create(name, info as chrome.alarms.AlarmCreateInfo),
     get: (name) => ext.alarms.get(name),

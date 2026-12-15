@@ -1,7 +1,7 @@
 import type { StatusReply } from "./background-logic";
 import { ext } from "./browser";
 import { requestBuffPermission } from "./buff-permission";
-import { RENEW_HINT, describeBuff, describeDelivery, describeSession, noticeFor } from "./popup-view";
+import { RENEW_HINT, describeBuff, describeDelivery, describeSession, describeWork, noticeFor } from "./popup-view";
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -18,13 +18,14 @@ function render(status: StatusReply): void {
   if (!status.connected) return;
   const account = status.account;
   $("account").textContent = account ? `Connected to ForceBuy account ${account.personaName} (${account.steamId64})` : "Connected to ForceBuy";
-  $("inventory").hidden = !status.lastSent.inventory;
-  $("inventory").textContent = describeDelivery("Public inventory", status.lastSent.inventory, "");
   $("renew").textContent = describeDelivery("Renewal token", status.lastSent.renew, RENEW_HINT);
   $("session").textContent = describeSession(status.lastSent);
   const buff = describeBuff(status);
   $("buff").textContent = buff.text;
   $("allow-buff").hidden = !buff.allow;
+  const work = describeWork(status.lastWork);
+  $("work").hidden = !work;
+  $("work").textContent = work ?? "";
 }
 
 async function refresh(): Promise<void> {

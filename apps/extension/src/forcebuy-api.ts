@@ -12,8 +12,9 @@ export type ApiPath =
   | "/api/ext/steam-renew"
   | "/api/ext/steam-session"
   | "/api/ext/buff-session"
-  | "/api/ext/inventory"
-  | "/api/ext/disconnect";
+  | "/api/ext/disconnect"
+  | "/api/ext/work"
+  | "/api/ext/answer";
 
 /** What the server answered; `retryAfterSec` only when it sent a `Retry-After` in seconds. */
 export type PostResult<T> = { status: number; data: T | null; retryAfterSec?: number };
