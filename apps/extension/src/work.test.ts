@@ -36,6 +36,11 @@ describe("checkTask", () => {
     expect(checkTask(`https://steamcommunity.com/profiles/${OTHER}/inventoryhistory/`, ME)).toBe("other_account");
     expect(checkTask("https://steamcommunity.com/market/actions?q=QueryMyHistory", null)).toBe("signed_out");
     expect(checkTask(`https://steamcommunity.com/inventory/${OTHER}/730/2`, null)).toBe("ok");
+    // Trade-protected items: the signed-in account's own inventory only.
+    expect(checkTask(`https://steamcommunity.com/inventory/${ME}/730/16`, ME)).toBe("ok");
+    expect(checkTask(`https://steamcommunity.com/inventory/${OTHER}/730/16`, ME)).toBe("other_account");
+    expect(checkTask(`https://steamcommunity.com/inventory/${ME}/730/16`, null)).toBe("signed_out");
+    expect(checkTask(`https://steamcommunity.com/inventory/${ME}/730/3`, ME)).toBe("not_allowed");
   });
 
   it("reads Buff163's login check and order history only once the user allowed buff.163.com", () => {

@@ -35,14 +35,17 @@ export function checkTask(raw: string, signedIn: string | null, buffAllowed = fa
   const path = url.pathname;
   const inventory = /^\/inventory\/(\d{17})\/730\/2$/.exec(path);
   if (inventory && ID.test(inventory[1]!)) return "ok";
+  // Context 16 holds items under trade protection (2026-12-16); only the owner sees it.
+  const held = /^\/inventory\/(\d{17})\/730\/16$/.exec(path);
   if (/^\/id\/[A-Za-z0-9_-]{2,64}\/?$/.test(path) && url.searchParams.get("xml") === "1") return "ok";
 
   const history = /^\/profiles\/(\d{17})\/inventoryhistory\/?$/.exec(path);
   const market = path === "/market/actions" && ["QueryMyHistory", "QueryMyListings"].includes(url.searchParams.get("q") ?? "");
   const my = path === "/my/" || path === "/my";
-  if (!history && !market && !my) return "not_allowed";
+  if (!history && !market && !my && !held) return "not_allowed";
   if (!signedIn) return "signed_out";
-  if (history && history[1] !== signedIn) return "other_account";
+  const owner = (history ?? held)?.[1];
+  if (owner && owner !== signedIn) return "other_account";
   return "ok";
 }
 
