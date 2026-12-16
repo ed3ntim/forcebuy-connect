@@ -1,3 +1,6 @@
+// Browsers and Node both have it; this package loads neither DOM nor Node types.
+declare function atob(data: string): string;
+
 /**
  * What can be read out of a `steamLoginSecure` value without a network call.
  * Shared so the browser (checking a paste) and the server (storing it) read the
