@@ -40,6 +40,9 @@ describe("checkTask", () => {
     expect(checkTask(`https://steamcommunity.com/inventory/${ME}/730/16`, ME)).toBe("ok");
     expect(checkTask(`https://steamcommunity.com/inventory/${OTHER}/730/16`, ME)).toBe("other_account");
     expect(checkTask(`https://steamcommunity.com/inventory/${ME}/730/16`, null)).toBe("signed_out");
+    expect(checkTask(`https://steamcommunity.com/profiles/${ME}/tradehistory/?l=english&after_time=1&after_trade=2`, ME)).toBe("ok");
+    expect(checkTask(`https://steamcommunity.com/profiles/${OTHER}/tradehistory/`, ME)).toBe("other_account");
+    expect(checkTask(`https://steamcommunity.com/profiles/${ME}/tradehistory/`, null)).toBe("signed_out");
     expect(checkTask(`https://steamcommunity.com/inventory/${ME}/730/3`, ME)).toBe("not_allowed");
   });
 

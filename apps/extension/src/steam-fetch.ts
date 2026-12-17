@@ -39,7 +39,8 @@ export function checkTask(raw: string, signedIn: string | null, buffAllowed = fa
   const held = /^\/inventory\/(\d{17})\/730\/16$/.exec(path);
   if (/^\/id\/[A-Za-z0-9_-]{2,64}\/?$/.test(path) && url.searchParams.get("xml") === "1") return "ok";
 
-  const history = /^\/profiles\/(\d{17})\/inventoryhistory\/?$/.exec(path);
+  // Trade history (2026-12-17): the trades that brought protected items in, which the inventory history leaves out.
+  const history = /^\/profiles\/(\d{17})\/(?:inventoryhistory|tradehistory)\/?$/.exec(path);
   const market = path === "/market/actions" && ["QueryMyHistory", "QueryMyListings"].includes(url.searchParams.get("q") ?? "");
   const my = path === "/my/" || path === "/my";
   if (!history && !market && !my && !held) return "not_allowed";
