@@ -48,14 +48,15 @@ describe("extension source rules", () => {
     expect(filesMatching(/(^|[^\w.])fetch\(/)).toEqual(["forcebuy-api.ts", "steam-fetch.ts"]);
   });
 
-  it("calls Steam and Buff163 with the browser's cookies only by GET and only on their hosts", () => {
+  it("calls Steam, its store and Buff163 with the browser's cookies only on their hosts and by GET, but for the older store purchases", () => {
     const file = files.find((entry) => entry.name === "steam-fetch.ts")!;
     const text = codeLines(file).join(" ");
-    expect(new Set(text.match(/method: "[^"]+"/g))).toEqual(new Set(['method: "GET"']));
+    expect(text.match(/method: (?!"GET")[^,]+/g)).toEqual(['method: "POST"']);
+    expect(text).toMatch(/fetch\("https:\/\/store\.steampowered\.com\/account\/AjaxLoadMoreHistory\/\?l=english", \{\s+method: "POST"/);
     // Full URLs and bare host constants alike.
     const named = file.lines.join("\n").match(/https:\/\/[a-z0-9.-]+|"[a-z0-9-]+(?:\.[a-z0-9-]+)+"/g) ?? [];
     const hosts = new Set(named.map((entry) => entry.replace(/^https:\/\/|"/g, "")));
-    expect(hosts).toEqual(new Set(["steamcommunity.com", "login.steampowered.com", "buff.163.com"]));
+    expect(hosts).toEqual(new Set(["steamcommunity.com", "login.steampowered.com", "buff.163.com", "store.steampowered.com"]));
   });
 
   it("uses no other transport", () => {
@@ -87,9 +88,9 @@ describe("extension source rules", () => {
     });
 
     // A required new host would switch existing installations off until the user accepts it.
-    it("asks for buff.163.com only as an optional host", () => {
-      expect(manifest.optional_host_permissions).toEqual(["https://buff.163.com/*"]);
-      expect(manifest.host_permissions.join(" ")).not.toContain("163.com");
+    it("asks for buff.163.com and the Steam store only as optional hosts", () => {
+      expect(manifest.optional_host_permissions).toEqual(["https://buff.163.com/*", "https://store.steampowered.com/*"]);
+      expect(manifest.host_permissions.join(" ")).not.toMatch(/163\.com|store\.steampowered/);
       expect(manifest.permissions).not.toContain("permissions");
     });
 

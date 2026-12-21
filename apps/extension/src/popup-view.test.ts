@@ -54,6 +54,8 @@ describe("describeBuff", () => {
     updateNeeded: false,
     buffWanted: true,
     buffPermission: true,
+    storeWanted: true,
+    storePermission: true,
     lastWork: null,
     ...over,
   });

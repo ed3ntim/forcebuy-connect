@@ -30,21 +30,33 @@ Buff163 is off by default. `buff.163.com` is an optional host: the browser asks
 for it only when you click "Allow Buff163" in the popup, and nothing on
 Buff163 is read before that. The sibling cookie `csrf_token` is not read.
 
-The list lives in one file, `apps/extension/src/cookie-read.ts`, and a test
+The Steam account's purchase history
+(`https://store.steampowered.com/account/history/`) is read only after you
+click "Allow store purchases" in the popup. `apps/extension/src/store-page.ts`
+cuts the page down in your browser: ForceBuy gets the CS2 purchases with day,
+item, amount and transaction number, and nothing of other purchases, your
+wallet balance, how you paid or the page itself. No cookie of the store is read.
+
+The list of cookies lives in one file, `apps/extension/src/cookie-read.ts`, and a test
 (`apps/extension/src/rules.test.ts`) fails if any other file touches
 `chrome.cookies` or calls `fetch` outside the two files below.
 
-For inventories in your ForceBuy account without a Steam sign-in, it loads the
-CS2 inventory Steam shows everybody from `steamcommunity.com`, with a GET and
-without cookies (`apps/extension/src/inventory-read.ts`): when it connects, once
-a day and when you refresh.
+With your Steam sign-in it also reads your CS2 inventories, inventory history,
+trade history and market history from `steamcommunity.com`, and, with Buff163
+on, your purchase and sale history there. ForceBuy names the address;
+`checkTask` in `apps/extension/src/steam-fetch.ts` runs it only if it is on a
+fixed list.
 
 ## What it does with them
 
 - It sends them only to `https://forcebuy.net/api/ext/*`, from one file,
   `apps/extension/src/forcebuy-api.ts`.
-- It never sets or removes a cookie. The public inventory is the only thing it
-  asks another service for.
+- It never sets or removes a cookie. What it asks Steam, the Steam store and
+  Buff163 for with your sign-in is made in one file,
+  `apps/extension/src/steam-fetch.ts`, from a fixed list of addresses. All of it
+  is a GET except one: the older rows of the purchase history, which Steam's own
+  "Load More Transactions" button also asks for with a POST. It changes nothing
+  in your account.
 - It sends a value only after you connected the extension to your ForceBuy
   account on forcebuy.net, and only when the value changed.
 - It keeps no cookie value. Local storage holds the connection, the account
@@ -62,6 +74,7 @@ a day and when you refresh.
 | host `login.steampowered.com`, `steamcommunity.com` | the sites the two cookies belong to; the public inventory comes from the second |
 | host `forcebuy.net` | deliver to ForceBuy and talk to the connect page |
 | optional host `buff.163.com` | requested at runtime only when you turn on Buff163, to read its one cookie |
+| optional host `store.steampowered.com` | requested at runtime only when you click "Allow store purchases", to read your CS2 purchases |
 
 ## Build it yourself
 

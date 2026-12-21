@@ -18,8 +18,9 @@ export type WorkDeps = {
   readState: () => Promise<ExtState>;
   writeState: (update: Partial<ExtState>) => Promise<void>;
   readSession: () => Promise<CookieRead>;
-  runTask: (url: string) => Promise<SteamAnswer>;
+  runTask: (url: string, signedIn: string | null) => Promise<SteamAnswer>;
   hasBuffPermission: () => Promise<boolean>;
+  hasStorePermission: () => Promise<boolean>;
   renewLogin: () => Promise<void>;
   now: () => number;
 };
@@ -74,11 +75,11 @@ async function round(deps: WorkDeps, token: string, seen: { steamId: string | nu
       if (more) continue;
       return "done";
     }
-    const verdict = checkTask(task.url, steamId, await deps.hasBuffPermission());
+    const verdict = checkTask(task.url, steamId, await deps.hasBuffPermission(), await deps.hasStorePermission());
     const answer =
       verdict === "ok"
         ? // A dropped connection reads as Steam being away, so the server keeps its cursor and tries again.
-          { id: task.id, ...(await deps.runTask(task.url).catch(() => ({ status: 503, url: task.url, text: "" }))) }
+          { id: task.id, ...(await deps.runTask(task.url, steamId).catch(() => ({ status: 503, url: task.url, text: "" }))) }
         : { id: task.id, refused: verdict };
     const sent = await deps.post("/api/ext/answer", answer, token);
     if (sent.status !== 200) return "failed";

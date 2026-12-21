@@ -1,7 +1,7 @@
 // Service worker (Chrome/Edge) / event page (Firefox). Listeners are registered synchronously at load.
 import { ext } from "./browser";
 import { createBackground } from "./background-logic";
-import { hasBuffPermission } from "./buff-permission";
+import { hasBuffPermission, hasStorePermission } from "./buff-permission";
 import { onWatchedCookie, readBuffSession, readRenewToken, readSession } from "./cookie-read";
 import { createDelivery } from "./delivery";
 import { post } from "./forcebuy-api";
@@ -27,7 +27,8 @@ const background = createBackground({
   delivery,
   readState,
   hasBuffPermission,
-  workRound: () => workRound({ post, readState, writeState, readSession, runTask, renewLogin, hasBuffPermission, now: () => Date.now() }),
+  hasStorePermission,
+  workRound: () => workRound({ post, readState, writeState, readSession, runTask, renewLogin, hasBuffPermission, hasStorePermission, now: () => Date.now() }),
   alarms: {
     create: (name, info) => ext.alarms.create(name, info as chrome.alarms.AlarmCreateInfo),
     get: (name) => ext.alarms.get(name),

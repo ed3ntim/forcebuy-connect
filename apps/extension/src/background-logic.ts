@@ -25,6 +25,7 @@ export type BackgroundDeps = {
   delivery: Delivery;
   readState: () => Promise<ExtState>;
   hasBuffPermission: () => Promise<boolean>;
+  hasStorePermission: () => Promise<boolean>;
   alarms: AlarmsApi;
   /** One round of tasks for the server (work.ts). */
   workRound: () => Promise<RoundResult>;
@@ -50,6 +51,10 @@ export type StatusReply = {
   buffWanted: boolean;
   /** The browser has allowed buff.163.com. */
   buffPermission: boolean;
+  /** ForceBuy counts what was paid in the in-game store (on by default). */
+  storeWanted: boolean;
+  /** The browser has allowed store.steampowered.com. */
+  storePermission: boolean;
   lastWork: ExtState["lastWork"] | null;
 };
 
@@ -147,6 +152,8 @@ export function createBackground(deps: BackgroundDeps) {
       updateNeeded: state.updateNeeded === true,
       buffWanted: state.buffWanted === true,
       buffPermission: await deps.hasBuffPermission(),
+      storeWanted: state.storeWanted === true,
+      storePermission: await deps.hasStorePermission(),
       lastWork: state.lastWork ?? null,
     };
   }

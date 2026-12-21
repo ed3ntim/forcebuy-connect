@@ -6,8 +6,8 @@ import { ext } from "./browser";
  *
  * The third, Buff163's `session`, is read only after the user turned it on and
  * allowed `buff.163.com` in this browser (buff-permission.ts). Its sibling
- * `csrf_token` is deliberately not read: it only matters for POST requests,
- * and ForceBuy sends none.
+ * `csrf_token` is deliberately not read: it only matters for POST requests
+ * to Buff163, and ForceBuy sends none there.
  */
 const RENEW = { url: "https://login.steampowered.com/", name: "steamRefresh_steam", domain: "login.steampowered.com" } as const;
 const SESSION = { url: "https://steamcommunity.com/", name: "steamLoginSecure", domain: "steamcommunity.com" } as const;

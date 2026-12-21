@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { checkTask, loginMsLeft, signedInSteamId } from "./steam-fetch";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { checkTask, loginMsLeft, runTask, signedInSteamId } from "./steam-fetch";
 import { PROTO, RENEW_BEFORE_MS, workRound, type WorkDeps } from "./work";
 
 const ME = "76561198000000001";
@@ -67,6 +67,78 @@ describe("checkTask", () => {
   });
 });
 
+describe("the store's purchase history", () => {
+  const url = "https://store.steampowered.com/account/history/?l=english";
+  const page = (id: string) =>
+    `&quot;steamid&quot;:&quot;${id}&quot;<tr class="wallet_table_row" onclick="x?transid=9&appid=730"><td class="wht_date">7 Jun, 2026</td><td class="wht_items"><div class="wth_payment">Armory Pass</div></td><td class="wht_type">In-Game Purchase</td><td class="wht_total">15,19€</td></tr>`;
+  const answers = (...bodies: string[]) => {
+    const fetch = vi.fn(async (asked: string) => ({ url: asked, status: 200, headers: new Headers(), text: async () => (asked.includes("login.") ? "" : bodies.shift()!) }));
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is one address, asked only once the user allowed the store and is signed in", () => {
+    expect(checkTask(url, ME, false, true)).toBe("ok");
+    expect(checkTask(url, ME, true, false)).toBe("store_off");
+    expect(checkTask(url, null, false, true)).toBe("signed_out");
+    for (const other of ["https://store.steampowered.com/account/", `${url}&x=1`, "https://store.steampowered.com/account/AjaxLoadMoreHistory/", "https://store.steampowered.com/cart/"]) {
+      expect(checkTask(other, ME, true, true), other).toBe("not_allowed");
+    }
+  });
+
+  it("goes through every older row, sends Steam only what its page gave, and passes no partial history on", async () => {
+    const all = `${url}#all`;
+    expect(checkTask(all, ME, false, true)).toBe("ok");
+    expect(checkTask(all, ME, true, false)).toBe("store_off");
+    const first = `${page(ME)}<script>g_sessionID = "tok1"; g_historyCursor = {"wallet_txnid":"77","currency":3};</script>`;
+    const older = (id: string, cursor?: object) => ({ html: page(ME).replace("transid=9", `transid=${id}`), cursor });
+    const stub = (...replies: object[]) => {
+      const fetch = vi.fn(async (asked: string, init: { method: string; body?: URLSearchParams }) =>
+        init.method === "POST"
+          ? { ok: true, status: 200, json: async () => replies.shift() }
+          : { url: asked, status: 200, headers: new Headers(), text: async () => first });
+      vi.stubGlobal("fetch", fetch);
+      return fetch;
+    };
+    const fetch = stub(older("8", { wallet_txnid: "66", currency: 3 }), older("7"));
+    const answer = await runTask(all, ME);
+    expect((JSON.parse(answer.text) as { rows: Array<{ id: string }> }).rows.map((row) => row.id)).toEqual(["9", "8", "7"]);
+    expect(answer.text).not.toContain("tok1");
+    const posts = fetch.mock.calls.filter(([, init]) => init.method === "POST");
+    expect(posts.map(([asked]) => asked)).toEqual(Array(2).fill("https://store.steampowered.com/account/AjaxLoadMoreHistory/?l=english"));
+    expect(posts.map(([, init]) => Object.fromEntries(init.body!))).toEqual([
+      { sessionid: "tok1", "cursor[wallet_txnid]": "77", "cursor[currency]": "3" },
+      { sessionid: "tok1", "cursor[wallet_txnid]": "66", "cursor[currency]": "3" },
+    ]);
+
+    stub(older("8", { wallet_txnid: "66" }), { success: 21 });
+    expect(await runTask(all, ME)).toMatchObject({ status: 502, text: "" });
+    // The newest page alone, and another account's, ask for nothing more.
+    for (const [asked, me] of [[url, ME], [all, OTHER]] as const) {
+      const quiet = stub();
+      await runTask(asked, me);
+      expect(quiet.mock.calls.every(([, init]) => init.method === "GET")).toBe(true);
+    }
+  });
+
+  it("answers with the CS2 rows, not the page", async () => {
+    answers(page(ME));
+    const answer = await runTask(url, ME);
+    expect(JSON.parse(answer.text)).toEqual({ steamId: ME, rows: [{ id: "9", date: "7 Jun, 2026", item: "Armory Pass", total: "15,19€", refunded: false }] });
+  });
+
+  it("renews the store login once, and sends nothing of a login page or another account", async () => {
+    const fetch = answers("<html>login</html>", page(ME));
+    expect((await runTask(url, ME)).text).toContain("Armory Pass");
+    expect(fetch.mock.calls.map(([asked]) => new URL(asked).host)).toEqual(["store.steampowered.com", "login.steampowered.com", "store.steampowered.com"]);
+    answers("<html>login</html>", "<html>login</html>");
+    expect((await runTask(url, ME)).text).toBe("");
+    answers(page(OTHER));
+    expect((await runTask(url, ME)).text).toBe("");
+  });
+});
+
 describe("the login cookie", () => {
   it("names the account until the login runs out", () => {
     expect(signedInSteamId(login(ME, NOW + 1000), NOW)).toBe(ME);
@@ -88,6 +160,7 @@ function deps(replies: Array<{ task: { id: string; url: string } | null; more: b
     readSession: async () => (cookie ? { value: cookie } : { missing: "not_found" as const }),
     runTask: vi.fn(async (url: string) => ({ status: 200, url, text: "{}" })),
     hasBuffPermission: async () => false,
+    hasStorePermission: async () => false,
     renewLogin: vi.fn(async () => undefined),
     now: () => NOW,
   };

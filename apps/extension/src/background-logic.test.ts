@@ -21,6 +21,7 @@ function setup(state: ExtState = { token: "tok", linkId: "l1" }, permission = fa
     delivery,
     readState: async () => state,
     hasBuffPermission: async () => permission,
+    hasStorePermission: async () => false,
     alarms,
     version: "0.25.0",
     userAgent: "Chrome",

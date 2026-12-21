@@ -14,6 +14,8 @@ export type ExtState = {
   lastSent?: { renew?: LastSent; session?: LastSent; buff?: LastSent };
   /** Whether ForceBuy has Buff163 turned on for this coupling (from hello); the browser permission is asked separately. */
   buffWanted?: boolean;
+  /** Whether ForceBuy wants the in-game store purchases (from hello); the browser permission is asked separately. */
+  storeWanted?: boolean;
   retries?: number;
   updateNeeded?: boolean;
   /** The last round of Steam reads run for ForceBuy (work.ts). */

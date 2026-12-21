@@ -222,7 +222,8 @@ export function createDelivery(deps: Deps) {
       else if (status === 426) await deps.writeState({ updateNeeded: true });
       else if (status === 200) {
         const buffWanted = (data as { buff?: boolean } | null)?.buff === true;
-        await deps.writeState({ updateNeeded: false, buffWanted });
+        const storeWanted = (data as { store?: boolean } | null)?.store === true;
+        await deps.writeState({ updateNeeded: false, buffWanted, storeWanted });
         // Off in ForceBuy: what was delivered may be gone from there, so the next turn-on must deliver again.
         if (!buffWanted && state.lastSent?.buff) {
           const { buff: _gone, ...rest } = state.lastSent;

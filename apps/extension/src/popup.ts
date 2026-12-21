@@ -1,7 +1,7 @@
 import type { StatusReply } from "./background-logic";
 import { ext } from "./browser";
-import { requestBuffPermission } from "./buff-permission";
-import { RENEW_HINT, describeBuff, describeDelivery, describeSession, describeWork, noticeFor } from "./popup-view";
+import { requestBuffPermission, requestStorePermission } from "./buff-permission";
+import { RENEW_HINT, describeBuff, describeDelivery, describeSession, describeStore, describeWork, noticeFor } from "./popup-view";
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -23,6 +23,9 @@ function render(status: StatusReply): void {
   const buff = describeBuff(status);
   $("buff").textContent = buff.text;
   $("allow-buff").hidden = !buff.allow;
+  const store = describeStore(status);
+  $("store").textContent = store.text;
+  $("allow-store").hidden = !store.allow;
   const work = describeWork(status.lastWork);
   $("work").hidden = !work;
   $("work").textContent = work ?? "";
@@ -46,6 +49,11 @@ $("send").addEventListener("click", async () => {
 $("allow-buff").addEventListener("click", async () => {
   if (await requestBuffPermission()) render(await ask<StatusReply>({ type: "send-now" }));
   else await refresh();
+});
+
+$("allow-store").addEventListener("click", async () => {
+  await requestStorePermission();
+  await refresh();
 });
 
 $("disconnect").addEventListener("click", async () => {

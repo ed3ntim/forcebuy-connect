@@ -89,6 +89,18 @@ export function describeBuff(status: StatusReply): { text: string; allow: boolea
   return { text: describeDelivery("Buff163", status.lastSent.buff, BUFF_HINT), allow: false };
 }
 
+/** The line for what was paid in the in-game store, and whether to offer the button that asks for access to the store. */
+export function describeStore(status: StatusReply): { text: string; allow: boolean } {
+  if (!status.storeWanted) return { text: "Store purchases: off (turn it on in ForceBuy settings)", allow: false };
+  if (!status.storePermission) {
+    return {
+      text: "Store purchases: allow store.steampowered.com so ForceBuy knows what you paid for keys, Armory Passes and terminal offers. Only CS2 purchases are sent.",
+      allow: true,
+    };
+  }
+  return { text: "Store purchases: read with your market history", allow: false };
+}
+
 /** The warning shown above everything else, or null. */
 export function noticeFor(status: StatusReply): string | null {
   if (status.updateNeeded) return "Update the extension";
