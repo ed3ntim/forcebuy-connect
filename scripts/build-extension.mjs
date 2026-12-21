@@ -73,6 +73,8 @@ function manifestFor(target) {
   const manifest = JSON.parse(readFileSync(join(EXT, "manifest.base.json"), "utf8"));
   manifest.version = VERSION;
   manifest.version_name = VERSION_NAME;
+  // The Chrome Web Store refuses the upload beyond 132 characters.
+  if (manifest.description.length > 132) fail(`the manifest description has ${manifest.description.length} characters, the limit is 132`);
   if (DEV) {
     const loopback = ["http://127.0.0.1/*", "http://localhost/*"];
     manifest.host_permissions.push(...loopback);
